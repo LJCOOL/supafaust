@@ -447,17 +447,38 @@ RETRO_API void retro_run(void)
   //
   MemoryPatch mp;
 
+  // Empty slots are disabled cheats; codes may be joined with '+'.
+  // Each part is tried in every format, and one that no format decodes is skipped.
   for(size_t i = 0; i < Cheats.size(); i++)
   {
-   for(auto const& cfie : cgi->CheatInfo.CheatFormatInfo)
+   const std::string& code = Cheats[i];
+   size_t start = 0;
+   while(start <= code.size())
    {
-     if(!cfie.DecodeCheat(Cheats[i], &mp))
+    size_t end = code.find('+', start);
+    if(end == std::string::npos)
+     end = code.size();
+    const std::string part = code.substr(start, end - start);
+    start = end + 1;
+    if(part.empty())
+     continue;
+
+    for(auto const& cfie : cgi->CheatInfo.CheatFormatInfo)
+    {
+     try
      {
-      MDFNI_AddCheat(mp);
-      //
+      if(!cfie.DecodeCheat(part, &mp))
+      {
+       MDFNI_AddCheat(mp);
+       mp = MemoryPatch();
+       break;
+      }
+     }
+     catch(std::exception&)
+     {
       mp = MemoryPatch();
      }
-     break;
+    }
    }
   }
 
